@@ -8,3 +8,6 @@ pytest-html>=4.2.0
 httpx2>=2.13.1            # FastAPI TestClient용 HTTP 클라이언트 (httpx는 deprecated)
 prometheus-fastapi-instrumentator>=8.1.0
 prometheus-client>=0.26.0
+sqlalchemy>=2.1.10        # DB 종류(SQLite·PostgreSQL)와 상관없이 같은 코드로 쿼리
+alembic>=1.20.1           # DB 스키마 마이그레이션 (migrations/ 폴더)
+psycopg[binary]>=3.3.10   # PostgreSQL 드라이버
