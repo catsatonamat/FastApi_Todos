@@ -19,7 +19,12 @@ from db import todos as todos_table
 app = FastAPI(title="To-Do API")
 
 # Prometheus 메트릭 엔드포인트(/metrics). 요청 수·응답 시간 등을 자동으로 수집 (#7)
-Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
+# 응답 시간 히스토그램 구간(초): 기본값은 0.1/0.5/1뿐이라 1초를 넘는 지연은 모두 "1초"로 계산된다.
+# 기존 구간은 그대로 두고(기존 대시보드 쿼리 유지) 긴 구간을 추가해, 알림에 실제 지연 시간이 보이게 한다.
+LATENCY_BUCKETS = (0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30)
+Instrumentator().instrument(app, latency_lowr_buckets=LATENCY_BUCKETS).expose(
+    app, endpoint="/metrics", include_in_schema=False
+)
 
 # 액세스 로그를 표준 출력(stdout)으로 기록
 # Docker가 stdout을 컨테이너 로그로 저장하고, Alloy가 그 로그를 읽어 Loki로 전송
@@ -36,15 +41,21 @@ logging.getLogger("uvicorn.access").disabled = True
 @app.middleware("http")                          # 모든 요청을 한 줄씩 기록
 async def log_requests(request: Request, call_next):
     start = time.perf_counter()
-    response = await call_next(request)
-    duration = time.perf_counter() - start
-    client = request.client.host if request.client else "-"
-    # 형식: IP - "METHOD PATH HTTP/1.1" 상태코드 응답시간 → 7번 LogQL 쿼리가 이 형식으로 파싱
-    custom_logger.info(
-        f'{client} - "{request.method} {request.url.path} HTTP/1.1" '
-        f'{response.status_code} {duration:.3f}s'
-    )
-    return response
+    # 처리 중 예외(예: DB 연결 끊김)가 나면 call_next가 응답 대신 예외를 던진다.
+    # 그때도 500으로 한 줄 남기고 예외는 그대로 넘긴다 (장애 때 로그가 빠지지 않게)
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        duration = time.perf_counter() - start
+        client = request.client.host if request.client else "-"
+        # 형식: IP - "METHOD PATH HTTP/1.1" 상태코드 응답시간 → 7번 LogQL 쿼리가 이 형식으로 파싱
+        custom_logger.info(
+            f'{client} - "{request.method} {request.url.path} HTTP/1.1" '
+            f'{status_code} {duration:.3f}s'
+        )
 
 BASE_DIR = Path(__file__).resolve().parent
 # 접속할 DB는 DATABASE_URL 환경변수로 정한다 (docker-compose에서는 PostgreSQL).

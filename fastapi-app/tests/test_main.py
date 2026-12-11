@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -575,3 +576,38 @@ def test_concurrent_create_and_delete_keeps_existing_items():
 
     assert codes == [204] * 50
     assert sorted_titles() == ["Keep A", "Keep B"]
+
+
+# ---------- 요청 로그 (Loki로 수집되는 형식) ----------
+
+@pytest.fixture
+def access_log(caplog):
+    """custom.access 로그는 상위 로거로 넘기지 않으므로(propagate=False) 직접 붙여서 잡는다."""
+    main.custom_logger.addHandler(caplog.handler)
+    yield caplog
+    main.custom_logger.removeHandler(caplog.handler)
+
+
+def test_access_log_line_format(access_log):
+    client.get("/todos")
+    assert re.fullmatch(r'\S+ - "GET /todos HTTP/1.1" 200 \d+\.\d{3}s', access_log.messages[-1])
+
+
+def test_access_log_records_500_when_handler_raises(access_log, monkeypatch):
+    """DB 장애처럼 처리 중 예외가 나도 500으로 한 줄 남아야 한다 (빠지면 장애 때 로그 대시보드에 안 보임)."""
+    def db_down(_conn):
+        raise RuntimeError("DB 연결 끊김")
+    monkeypatch.setattr(main, "_fetch_sorted", db_down)
+
+    response = TestClient(app, raise_server_exceptions=False).get("/todos")
+
+    assert response.status_code == 500
+    assert '"GET /todos HTTP/1.1" 500' in access_log.messages[-1]
+
+
+def test_latency_histogram_has_buckets_beyond_one_second():
+    """응답 시간 알림(p95)이 1초 넘는 지연을 "1초"로 뭉개지 않도록 긴 구간이 있어야 한다."""
+    client.get("/todos")
+    metrics = client.get("/metrics").text
+    for le in ("0.5", "1.0", "10.0", "30.0"):
+        assert f'http_request_duration_seconds_bucket{{handler="/todos",le="{le}",method="GET"}}' in metrics
