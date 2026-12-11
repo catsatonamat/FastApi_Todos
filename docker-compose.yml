@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile      # Dockerfile 이름 (생략 가능, 기본값은 'Dockerfile')
     container_name: FastApi-app
     ports:
-      - "8004:8000"
+      - "8081:8000"
     environment:
       - PYTHONUNBUFFERED=1        # 로그를 버퍼링 없이 바로 stdout으로 출력
       # 할 일 저장소: postgres 서비스. 비밀번호는 .env 파일의 POSTGRES_PASSWORD에서 읽는다 (.env는 GitHub에 올리지 않음)
