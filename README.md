@@ -1,6 +1,24 @@
 # todo-list
 a simple todo list app implemented with FastAPI.
 
+## 화면
+
+서버(`http://163.239.77.85:8081`)에 배포한 화면입니다.
+
+| 할 일 목록 | 할 일 수정 |
+|:-:|:-:|
+| ![할 일 목록: 마감일까지 남은 날을 D-day로 표시](docs/screenshots/01_list.png) | ![할 일 수정: 제목·설명·마감일을 그 자리에서 수정](docs/screenshots/02_edit.png) |
+| 마감일까지 남은 날을 D-day(D-0, D-6)로 표시 | 수정을 누르면 그 자리에서 제목·설명·마감일 수정 |
+| **수정 저장 후** | **순서 변경과 새 할 일 입력** |
+| ![수정 저장 후: 수정한 항목이 목록에 반영](docs/screenshots/03_saved.png) | ![순서 변경: 드래그로 항목 순서를 바꾸고 새 할 일 입력](docs/screenshots/04_reorder.png) |
+| 저장하면 바뀐 내용과 D-day(D-1)가 바로 반영 | 드래그로 우선순위를 바꾸고, 오른쪽 폼에 마감일과 함께 새 할 일 입력 |
+
+### Grafana 알림 규칙
+
+`grafana/provisioning/alerting/`의 파일로 만든 알림 규칙 3개(앱 다운, 5xx 오류율, 응답 시간 p95)가 서버 Grafana에 `Provisioned`로 등록되어 정상(Normal) 상태로 동작하는 화면입니다.
+
+![Grafana 알림 규칙: To-Do API 폴더의 규칙 3개가 Provisioned, Normal 상태](docs/screenshots/05_grafana_alerts.png)
+
 ## 실행 방법 (macOS)
 
 ### 1. 프로젝트 폴더로 이동
